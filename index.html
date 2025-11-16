@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Rate Limiter + Throttler</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f5f6fa;
+      color: #2f3640;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 2rem;
+    }
+
+    h1 {
+      margin-bottom: 1rem;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    button {
+      background-color: #0097e6;
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background-color: #00a8ff;
+    }
+
+    #modeBtn {
+      background-color: #44bd32;
+    }
+
+    pre {
+      width: 90%;
+      max-width: 600px;
+      background-color: #1e272e;
+      color: #dcdde1;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-y: auto;
+      height: 300px;
+      font-size: 0.9rem;
+    }
+
+    .ok {
+      color: #4cd137;
+    }
+
+    .error {
+      color: #e84118;
+    }
+  </style>
+</head>
+<body>
+  <h1>API Rate Limiter + Throttler</h1>
+
+  <div class="buttons">
+    <button id="api1">Hit API 1</button>
+    <button id="api2">Hit API 2</button>
+    <button id="api3">Hit API 3</button>
+    <button id="modeBtn">Switch to Throttle Mode</button>
+  </div>
+
+  <pre id="output">--- Output ---</pre>
+
+  <script>
+    const output = document.getElementById('output');
+    const modeBtn = document.getElementById('modeBtn');
+    let mode = 'limit';
+
+    // ✅ Correct version
+    async function updateMode() {
+      try {
+        const res = await fetch('/mode');
+        const data = await res.json();
+        mode = data.mode;
+        updateButtonText();
+      } catch (err) {
+        appendOutput('Failed to fetch current mode', 'error');
+      }
+    }
+
+    async function toggleMode() {
+      try {
+        const res = await fetch('/toggle-mode', { method: 'POST' });
+        const data = await res.json();
+        mode = data.mode;
+        updateButtonText();
+        appendOutput(`Mode switched to: ${mode.toUpperCase()}`, 'ok');
+      } catch (err) {
+        appendOutput(`Error toggling mode: ${err.message}`, 'error');
+      }
+    }
+
+    function updateButtonText() {
+      modeBtn.textContent = mode === 'limit' ? 'Switch to Throttle Mode' : 'Switch to Limit Mode';
+      modeBtn.style.backgroundColor = mode === 'limit' ? '#44bd32' : '#e1b12c';
+    }
+
+    modeBtn.addEventListener('click', toggleMode);
+
+    const apis = [1, 2, 3];
+    apis.forEach(id => {
+      document.getElementById(`api${id}`).addEventListener('click', () => hitApi(id));
+    });
+
+    async function hitApi(id) {
+      try {
+        const res = await fetch(`/api${id}`, { method: 'POST' });
+        const data = await res.json();
+        const status = data.response === 'ok' ? 'ok' : 'error';
+
+        let msg;
+        if (mode === 'limit') {
+          msg = `API ${id} [LIMIT] → ${data.response.toUpperCase()} | Calls: ${data.callsperminute} | TTL: ${data.timeleft}s`;
+        } else {
+          msg = `API ${id} [THROTTLE] → Delay: ${data.delay}ms | Calls: ${data.callsperminute} | TTL: ${data.timeleft}s`;
+        }
+
+        appendOutput(msg, status);
+      } catch (err) {
+        appendOutput(`API ${id} → Error: ${err.message}`, 'error');
+      }
+    }
+
+    function appendOutput(text, type) {
+      const line = document.createElement('div');
+      line.textContent = text;
+      line.classList.add(type);
+      output.appendChild(line);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    updateMode();
+  </script>
+</body>
+</html>
